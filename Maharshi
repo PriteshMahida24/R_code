@@ -1,0 +1,978 @@
+---
+title: "Untitled"
+author: "MAHARSHI B. VALAND"
+date: "`r Sys.Date()`"
+output:
+  word_document: default
+  html_document: default
+---
+
+---
+title: "final"
+author: "MAHARSHI B. VALAND"
+date: "`r Sys.Date()`"
+output: R markdown 
+---
+
+#############################################
+# DATA PREPARATION — MICE IMPUTATION
+#############################################
+
+# STEP 1: Load Libraries
+
+```{r}
+library(mice)       # Missing data imputation
+library(car)        # Regression diagnostics tools
+library(writexl)    # Export data to Excel
+library(moments)    # Skewness and kurtosis
+library(corrplot)   # Correlation matrix visualization
+library(car)        # Regression diagnostics tools
+library(psych)      # Descriptive statistical analysis
+library(dplyr)      # Data manipulation functions
+library(tidyr)      # Data reshaping tools
+library(ggplot2)    # Data visualization plots
+library(forecast)   # Time series forecasting
+library(tseries)    # Time series analysis tests
+library(Kendall)    # Mann-Kendall trend test
+library(trend)      # Trend detection methods
+library(vars)       # VAR model analysis
+library(tseries)    # Time series analysis tests
+library(urca)       # Unit root tests
+library(forecast)   # Time series forecasting
+library(corrplot)   # Correlation matrix visualization
+```
+
+
+#  STEP 2: Import Data
+
+```{r}
+data <- read.csv("C:/Users/valan/OneDrive/Desktop/4th_sem/DATA/2020 to 2025.csv",
+                 stringsAsFactors = FALSE)
+data
+```
+
+# STEP 3: Filter 2020–2025
+
+```{r}
+data_2020_2025 <- subset(data, Year >= 2020 & Year <= 2025)
+data_2020_2025
+```
+
+# Interpretation : This step filters the dataset to remain only the observation between 2020 and 2025 for further analysis
+
+
+# STEP 4: Remove Derived Columns
+
+```{r}
+data_2020_2025 <- data_2020_2025[,!grepl("log|sqrt|zscore|PM_2.5|PM_10", names(data_2020_2025))]
+data_2020_2025
+```
+
+# Interpretation : We remove trasformed variables such as log, square root, and z-score form the dataset to retain only the original variables for further analysis.
+
+# STEP 5: Replace Text Missing Values
+
+```{r}
+data_2020_2025[data_2020_2025 %in%
+                 c("None","null","--"," ")] <- NA
+data_2020_2025
+```
+
+# Interpretation : We replace text based missing values such as 'None','null','' and blank spaces with NA to properly identify missing data for analysis.
+
+# STEP 6: Convert to Numeric
+
+```{r}
+non_numeric <- c("Date","Month","Year")
+non_numeric
+
+for(col in names(data_2020_2025)){
+  if(!(col %in% non_numeric)){
+    data_2020_2025[[col]] <- as.numeric(data_2020_2025[[col]])
+  }
+}
+```
+# Interpretation : We convert all pollutant varibales into numeric format except Date, Month, and Year for statistical analysis.
+
+
+# STEP 7: Check Missing Values
+
+```{r}
+colSums(is.na(data_2020_2025))
+```
+# Interpretation : we check the number of missing values in each variable of the dataset
+
+# STEP 8: MICE Imputation
+
+```{r}
+imputed <- mice(data_2020_2025,
+                m = 3,
+                method = "pmm",
+                maxit = 5,
+                seed = 123)
+
+data_complete <- complete(imputed, 1)
+data_complete
+
+sum(is.na(data_complete))
+```
+
+# Interpretation : The MICE ( multiple Imputation by Chained Equation) method is used to handel missing values useing predictive mean matching (PPM). Five imputed datasets are created and the first complete dataset is selected for further analysis.
+
+
+# STEP 9: Remove NO and NOx
+
+```{r}
+data_final <- data_complete[,
+                            !names(data_complete) %in% c("NO","NOx")]
+data_final
+```
+
+# Interpretation : NO and  NOx variables are removed from the dataset to avoid redundancy and improve model efficiency. 
+
+
+# STEP 10: Export
+
+```{r}
+write_xlsx(data_final, "Cleaned_Air_Pollution_2020_2025.xlsx")
+write_xlsx
+```
+
+####
+# OBJECTIVE 1 — STATISTICAL CHARACTERIZATION & MULTICOLLINEARITY ASSESSMENT
+####
+
+# (1) import data 
+
+```{r}
+data <- read.csv("C:/Users/valan/OneDrive/Desktop/Clean_dataset.csv")
+data
+```
+
+# (2) check first few raws of data 
+
+```{r}
+head(data)
+```
+
+# Interpretation : There are 18 variables in dataset including pollutatnts and meteorological factors.
+
+# (3) check rows and colnames 
+
+```{r}
+dim(data)
+```
+
+# Interpretation : The dataset contain 2192 observations and 18 variables. 
+
+# (4) colnames name 
+
+```{r}
+colnames(data)
+```
+
+# Interpretation : The names of all variables present in the dataset
+
+# (5) structure of dataset 
+
+```{r}
+str(data)
+```
+
+# Interpretation : The dataset contain 2192 observations and 18 variables with character, integer and numeric data types. 
+
+# (6) count of missing values 
+
+```{r}
+colSums(is.na(data))
+```
+
+# Interpretation : The output shows  that there are no missing values in the dataset
+
+# (7) summary of variables 
+
+```{r}
+summary(data)
+```
+
+# Interpretation : The dataset shows high variability in air pollutatnts with pm.2.5 and pm.10 showing extreme maximum values indicationg severe pollution.The mean value are higher than the median for most pollutants. The data indicates fluctuating air quality  influenced by emission sources and meteorological condition.
+
+# (8) select only numeric variables 
+
+```{r}
+data_numeric <- data[, !(names(data) %in% c("Date","Year","Month"))]
+data_numeric
+```
+
+# Interpretation : We extract the numeric form the dataset by removing the date, year and month columns. This is done to prepare the data analysis.
+
+# (9) Standard deviation of variables 
+
+```{r}
+sapply(data_numeric, sd)
+```
+# Interpretation : The Standard deviation shows that PM.10(58.37), NO2(28.67), and Touene(26.25) have high variablity indicating large fluctuations in pollution levels. PM.2.5 also shows considerable variation(24.77), suggesting unstable air quality conditions.
+
+# (10) Histograms
+
+```{r}
+par(mfrow = c(3,3))
+for(i in names(Filter(is.numeric, data))){
+  hist(data[[i]], main = i)
+}
+```
+
+# we use histogram to see how data values are distributed.
+# Histogarm shows how pollution values are spread from low to high.
+
+# Interpretation : The histogarms indicate that pollutants like PM.2.5,PM.10,NO2 and Benzene are right skewed, which shows occasional high pollution episodes. Meteorological variables such as relative humidity and wind speed appear more symmetrically distributed, indicating stable weather conditions.
+
+# (11) Boxplot
+
+```{r}
+boxplot(scale(data[,c("PM.10","PM.2.5","NO2","NO","SO2","CO","Ozone","Benzene","Toluene",
+                      "Eth.Benzene","MP.Xylene","RH","WS","WD","SR")]), las=2)
+```
+
+# Box=middle 50% data, Dots=extreme values 
+# Boxplot shows spread and extreme values of data
+
+# Interpretation : The boxplot shows the distributon and variablility of air pollutants such as PM.10,PM.2.5,benzene, and toluene show numerous outliers, which means pollution is sometimes very high. weather variables show less variation compared to pollutants.overall, the data shows that pollution levels change a lot over time.
+
+
+# (12) shapiro wilk test 
+
+```{r}
+shapiro_results=sapply(data_numeric,shapiro.test)
+shapiro_results
+```
+
+# The shapiro test is used to check whether data follow a normal distribution or not
+# assumption : 1. data should be numeric 
+#             2. observations should be independent 
+#             3. smaple size should not be extremely small 
+
+# In time series, residual normality is more important than raw data normality
+# statistics represent in output is , This measure how close data is to normal 
+# rule : value near -- 1 more normal 
+#        value far from 1 -- not normal 
+
+# Interpretation : shapiro wilk test is used to check data normality and since p-value are below 0.05, the data is not normally distributed. 
+
+
+######## think about the kolmogorov smirnov test
+
+# when to use both test and when us ask sample size and then check 
+
+# kolmogorov smirnov test 
+
+
+```{r}
+ks_results=sapply(data_numeric,function(x) ks.test(x, "pnorm", mean(x), sd(x)))
+ks_results
+```
+
+# Skewness & Kurtosis
+
+```{r}
+skewness_values <- sapply(data[sapply(data, is.numeric)], skewness)
+kurtosis_values <- sapply(data[sapply(data, is.numeric)], kurtosis)
+skewness_values
+kurtosis_values
+```
+# used to understand data shape 
+# skewness= direction of data spread
+# kurtosis= extreme values behaviour 
+# Skewness ≈ 0 → symmetric data
+# Skewness > 0 → right skew (long right tail)
+# Skewness < 0 → left skew (long left tail)
+
+# Kurtosis ≈ 3 → normal
+# Kurtosis > 3 → many extreme values
+# Kurtosis < 3 → fewer extreme values
+
+
+
+# QQ plot
+
+```{r}
+par(mfrow=c(3,3))
+for(i in names(data_numeric)){
+  qqnorm(data_numeric[[i]], main=i)
+  qqline(data_numeric[[i]])
+}
+```
+
+# Correlation Matrix
+
+```{r}
+cor_matrix <- cor(data[sapply(data, is.numeric)], use="complete.obs")
+cor_matrix
+
+corrplot(cor_matrix, method="color", type="upper", tl.cex=0.7)
+```
+
+
+# VIF
+
+```{r}
+model <- lm(PM.2.5 ~ PM.10+NO2+NO+SO2+CO+Benzene+Toluene+MP.Xylene, data=data)
+vif(model)
+
+model <- lm(PM.2.5 ~ PM.10+NO2+NO+SO2+CO+Benzene+Toluene+MP.Xylene+
+              CO+Ozone+Eth.Benzene+RH+WS+WD+SR, data=data)
+vif(model)
+```
+
+# Tolerance (1/VIF)
+
+```{r}
+vif_values=vif(model)
+tolerance=1/vif_values
+tolerance
+```
+
+# Bartlett Test of Sphericity
+
+```{r}
+cortest.bartlett(cor_matrix,n=nrow(data))
+```
+
+#############################################
+# OBJECTIVE 2 — TEMPORAL STRUCTURE, TREND  & SEASONAL DECOMPOSITION
+#############################################
+
+# Method:1  Time Series Plot — PM2.5
+
+```{r}
+data$Date <- as.Date(data$Date, format="%d-%m-%y")
+data <- data[order(data$Date),]
+plot(data$Date, data$PM.2.5, type="l", main="PM.2.5 Time series",
+     xlab="Date", ylab="PM.2.5")
+```
+
+# remove yesr 
+# Method:2 Time Series Plots — All Variables
+
+```{r}
+data$Date <- as.Date(data$Date, format="%d-%m-%Y")
+data %>%
+  dplyr::select(Date, where(is.numeric)) %>%
+  pivot_longer(-Date, names_to="variable", values_to="value") %>%
+  ggplot(aes(Date, value)) +
+  geom_line(linewidth=0.4) +
+  facet_wrap(~variable, scales="free_y", ncol=3) +
+  theme_bw(9) +
+  theme(legend.position="none",
+        strip.background = element_rect(fill="steelblue"),
+        strip.text = element_text(color="white", face="bold")) +
+  labs(title="Daily time series", x="Date", y="value")
+```
+
+# Method:3 Mann Kendall Trend Test 
+
+
+```{r}
+library(Kendall)
+
+mk_results <- data.frame()
+
+for(v in names(data_numeric)){
+
+  x <- data_numeric[[v]]
+  x <- na.omit(x)
+
+  test <- MannKendall(x)
+
+  mk_results <- rbind(mk_results, data.frame(
+    Variable = v,
+    Tau = round(test$tau,4),
+    P_Value = round(test$sl,6),
+    Trend = ifelse(test$sl < 0.05,
+                   ifelse(test$tau > 0,"Increasing","Decreasing"),
+                   "No Trend")
+  ))
+}
+
+mk_results
+```
+
+# Method:4  Sen's slope Estimator 
+
+```{r}
+library(trend)
+sens_results=data.frame()
+
+for(v in names(data_numeric)){
+  x=data_numeric[[v]]
+  slope=sens.slope(x)
+  sens_results=rbind(sens_results,data.frame(
+    variable=v,
+    sens_slope=round(slope$estimates, 6),
+    p_value=round(slope$p.value, 6)
+  ))
+}
+
+print(sens_results)
+```
+
+# Method:5 STL Decomposition — PM2.5
+
+```{r}
+pm_ts <- ts(data$PM.2.5, frequency=365)
+pm_ts_clean <- na.interp(pm_ts)
+stl_fit <- stl(pm_ts_clean, s.window="periodic")
+plot(stl_fit, main=paste("STL Decomposition", "PM.2.5"))
+```
+
+
+# Method:6  STL decomposation  
+
+```{r}
+library(forecast)
+
+names(data_numeric) <- make.names(names(data_numeric))
+
+seasonality_result <- unlist(lapply(data_numeric,function(x){
+
+x <- ts(na.interp(na.omit(as.numeric(x))), frequency=365)
+
+fit <- stl(x,s.window="periodic")
+
+var_rem <- var(fit$time.series[,"remainder"])
+
+var_sea_rem <- var(fit$time.series[,"remainder"]+
+                   fit$time.series[,"seasonal"])
+
+1-(var_rem/var_sea_rem)
+
+}))
+
+seasonality_result
+```
+
+# seasonality ratio 
+
+```{r}
+seasonality_check <- ifelse(seasonality_result > 0.4, "yes", "no")
+seasonality_check
+```
+
+# method 7 Box plot for all variable 
+
+```{r}
+all_vars = names(data)[sapply(data, is.numeric)]
+all_vars = setdiff(all_vars,"month")
+
+for(v in all_vars){
+  
+boxplot(data[[v]] ~ data$Month,
+main = v,
+xlab = "month",
+ylab = v)
+}
+
+```
+
+# Method: 8  ADF Test — All Variables
+
+```{r}
+adf_results <- data.frame()
+
+for(i in 1:ncol(data_ts)){
+  test <- adf.test(data_ts[,i])
+  adf_results <- rbind(adf_results,
+                       data.frame(
+                         Variable   = colnames(data_ts)[i],
+                         ADF_Statistic = test$statistic,
+                         P_Value    = test$p.value,
+                         Stationary = ifelse(test$p.value < 0.05, "Yes", "No")
+                       ))
+}
+print(adf_results)
+```
+
+
+# Method: 9  KPSS Test (all variables)
+
+```{r}
+kpss.test(ts(na.omit(data$PM.2.5), frequency=365))
+```
+
+# method 10 acf and PACF for all variable 
+
+
+```{r}
+# ACF & PACF — All Variables
+all_vars <- names(data)[sapply(data, is.numeric)]
+for(v in all_vars){
+  x <- ts(na.omit(data[[v]]), frequency=365)
+  par(mfrow=c(1,2))
+  acf(x,  lag.max=60, main=paste("ACF -",  v))
+  pacf(x, lag.max=60, main=paste("PACF -", v))
+  par(mfrow=c(1,1))
+}
+```
+
+
+
+
+
+#############################################
+# OBJECTIVE 3 — VAR CAUSAL SYSTEM,
+#            GRANGER, IRF & FEVD
+#############################################
+
+#=========================
+# 1. DIFFERENCING (Stationarity)
+#=========================
+
+```{r}
+diff_data <- as.data.frame(lapply(data_numeric,diff))
+diff_data
+```
+
+#=========================
+# 2. TRAIN–TEST SPLIT
+# Test period = Jan 2026 – Mar 2026 (90 days)
+#=========================
+
+```{r}
+n <- nrow(diff_data)
+
+train <- diff_data[1:(n-90),]
+
+test  <- diff_data[(n-90+1):n,]
+```
+
+#=========================
+# 3. LAG SELECTION
+#=========================
+
+```{r}
+lag_select <- VARselect(train,lag.max=30,type="const")
+
+optimal_lag <- lag_select$selection["AIC(n)"]
+
+lag_select
+optimal_lag
+```
+
+#=========================
+# 4. VAR MODEL FIT
+#=========================
+
+```{r}
+var_model <- VAR(train,p=optimal_lag,type="const")
+
+summary(var_model)
+```
+
+#=========================
+# 5. MODEL DIAGNOSTICS
+#=========================
+
+# serial correlation test
+
+```{r}
+serial.test(var_model)
+```
+
+# Hetroskedasticity test 
+
+```{r}
+arch.test(var_model)
+```
+
+# Normality test
+
+```{r}
+normality.test(var_model)
+```
+
+# stability check 
+
+```{r}
+stability(var_model)
+
+roots(var_model)
+
+Mod(roots(var_model))<1
+```
+
+
+#=========================
+# 6. GRANGER CAUSALITY
+#=========================
+
+```{r}
+causality(var_model,cause="NO2")
+
+causality(var_model,cause="CO")
+
+causality(var_model,cause="WS")
+
+causality(var_model,cause="RH")
+
+causality(var_model,cause="SR")
+```
+
+
+# Instantaneous causality
+
+```{r}
+causality(var_model, cause="NO2")$Instant
+causality(var_model, cause="CO")$Instant
+causality(var_model, cause="WS")$Instant
+causality(var_model, cause="SR")$Instant
+```
+
+
+# cross correlation 
+
+```{r}
+ccf(diff_data$NO2,diff_data$PM.2.5)
+ccf(diff_data$CO,diff_data$PM.2.5)
+ccf(diff_data$WS,diff_data$PM.2.5)
+ccf(diff_data$RH,diff_data$PM.2.5)
+ccf(diff_data$SR,diff_data$Ozone)
+
+```
+
+
+
+#=========================
+# 7. IMPULSE RESPONSE FUNCTION
+#=========================
+
+```{r}
+plot(irf(var_model,impulse="NO2",response="PM.2.5",n.ahead=10, boot=TRUE))
+plot(irf(var_model,impulse="CO",response="PM.2.5",n.ahead=10, boot=TRUE))
+plot(irf(var_model,impulse="WS",response="PM.2.5",n.ahead=10, boot=TRUE))
+plot(irf(var_model,impulse="RH",response="PM.2.5",n.ahead=10, boot=TRUE))
+plot(irf(var_model,impulse="SR",response="Ozone",n.ahead=10, boot=TRUE))
+```
+
+#=========================
+# 8. FORECAST ERROR VARIANCE DECOMPOSITION
+#=========================
+
+```{r}
+fevd(var_model,n.ahead=10)
+```
+
+#=========================
+# 9. FORECAST (Jan–Mar 2026)
+#=========================
+
+```{r}
+h <- nrow(test)
+h
+fc <- predict(var_model,n.ahead=h)
+fc
+pred_all <- sapply(fc$fcst,function(x)x[,1])
+pred_all
+actual_all <- test
+actual_all
+```
+
+#=========================
+# 10. ACCURACY MEASURES
+#=========================
+
+```{r}
+RMSE <- sqrt(colMeans((pred_all-actual_all)^2))
+
+MAE <- colMeans(abs(pred_all-actual_all))
+
+MAPE <- colMeans(abs((pred_all-actual_all)/actual_all))*100
+
+RMSE
+MAE
+MAPE
+```
+
+#=========================
+# 11. DIFFERENCE → LEVEL
+#=========================
+
+```{r}
+pred_level <- pred_all
+
+actual_level <- actual_all
+
+for(i in 1:ncol(pred_all)){
+
+last_val <- tail(data_numeric[,i],h+1)[1]
+last_val
+pred_level[,i] <- cumsum(c(last_val,pred_all[,i]))[-1]
+pred_level
+actual_level[,i] <- tail(data_numeric[,i],h)}
+actual_level
+```
+
+#=========================
+# 12. ONE COMBINED FORECAST PLOT
+#=========================
+
+```{r}
+matplot(actual_level,
+type="l",
+lty=1,
+lwd=2,
+col=1:ncol(actual_level),
+xlab="Days (Jan–Mar 2026)",
+ylab="Values",
+main="VAR Forecast vs Actual")
+
+matlines(pred_level,
+lty=1,
+lwd=2,
+col=1:ncol(pred_level)+10)
+
+legend("topright",
+legend=colnames(actual_level),
+col=1:ncol(actual_level),
+lty=1,
+cex=0.6)
+```
+# Facet style plot 
+
+```{r}
+library(ggplot2)
+library(reshape2)
+
+actual_df <- as.data.frame(actual_level)
+actual_df$Time <- 1:nrow(actual_df)
+
+actual_long <- melt(actual_df,id="Time")
+
+ggplot(actual_long,
+aes(Time,value))+
+geom_line(color="black")+
+facet_wrap(~variable,scales="free")
+```
+
+#=========================
+# 13. FINAL VAR MODEL (FULL DATA)
+#=========================
+
+```{r}
+final_var <- VAR(diff_data,p=optimal_lag,type="const")
+final_var
+future_forecast <- predict(final_var,n.ahead=365)
+future_forecast
+```
+
+#############################################
+# OBJECTIVE 4 — ARIMA FORECASTING & one year prediction of air pollution
+#############################################
+
+
+#################################
+# step 1 - DATA → PM2.5 TIME SERIES
+#################################
+
+```{r}
+pm_ts <- ts(data$PM.2.5, frequency = 365)
+pm_ts
+```
+
+```{r}
+plot(pm_ts)
+summary(pm_ts)
+```
+
+
+# Step 2 — Train-test split (should come early)
+
+```{r}
+n_train <- floor(length(pm_ts)*0.80)
+n_train
+train <- head(pm_ts,n_train)
+train
+test <- tail(pm_ts,length(pm_ts)-n_train)
+test
+actual <- as.numeric(test)
+actual
+```
+
+# step 3 - stationarity check
+
+```{r}
+adf.test(train)
+```
+# Step 4 — Differencing
+
+```{r}
+diff_train <- diff(train)
+adf.test(diff_train)
+```
+
+
+# step 5 - ACF and  PACF identification 
+
+```{r}
+acf(diff(train))
+
+pacf(diff(train))
+```
+
+# step 6 - model estimation ( auto ARIMA )
+
+```{r}
+model_auto <- auto.arima(train,stepwise=FALSE,approximation=FALSE)
+model_auto
+```
+# step 7 - manual ARIMA ( theoratical comparison )
+
+```{r}
+model_manual <- Arima(train,order=c(1,1,1))
+model_manual
+```
+
+# step 8 - Residual diagnostics
+
+```{r}
+checkresiduals(model_auto)
+
+Box.test(residuals(model_auto),type="Ljung")
+
+shapiro.test(residuals(model_auto))   
+```
+
+# step 9  — ADF TEST ON RESIDUALS
+
+```{r}
+adf.test(residuals(model_auto))
+```
+
+# step 10 - Forecast test period 
+
+```{r}
+fc <- forecast(model_auto,h=length(test))
+fc
+```
+
+
+
+# step 11 - Forecast accuracy evaluation
+
+```{r}
+ 
+# Convert to numeric vectors
+fc_mean <- as.numeric(fc$mean)
+actual <- as.numeric(actual)
+
+# Match lengths
+common_length <- min(length(fc_mean), length(actual))
+
+fc_mean <- fc_mean[1:common_length]
+actual <- actual[1:common_length]
+
+# Remove NA values if present
+valid <- !is.na(fc_mean) & !is.na(actual)
+
+fc_mean <- fc_mean[valid]
+actual <- actual[valid]
+
+# Error metrics
+rmse <- sqrt(mean((fc_mean - actual)^2))
+mae <- mean(abs(fc_mean - actual))
+mape <- mean(abs((fc_mean - actual)/actual)) * 100
+
+# Print results
+rmse
+mae
+mape
+```
+
+# Step 12 — Naive model comparison (benchmark model)
+
+```{r}
+naive_model <- naive(train,h=length(test))
+
+accuracy(naive_model,test)
+```
+
+```{r}
+data.frame(
+Model=c("Auto ARIMA","Manual ARIMA"),
+AIC=c(AIC(model_auto),AIC(model_manual))
+)
+```
+
+# Step 15 — Final model on full dataset
+
+```{r}
+final_model <- auto.arima(pm_ts)
+final_model
+future_fc <- forecast(final_model,h=365)
+future_fc
+```
+
+# step 16 -  forecasting plot 
+
+```{r}
+plot(future_fc)
+
+legend("topleft",
+       legend=c("Historical data","Forecast","80% interval","95% interval"),
+       col=c("black","blue","#4F81BD","#C0504D"),
+       lty=1,
+       cex=0.8)
+```
+
+# step 17 - forecasting for all variable 
+
+```{r}
+numeric_data <- data[,sapply(data,is.numeric)]
+```
+
+```{r}
+forecast_list <- list()
+
+for(var in names(numeric_data)){
+
+ts_data <- ts(numeric_data[[var]],frequency=365)
+
+model <- auto.arima(ts_data)
+
+fc <- forecast(model,h=365)
+
+df <- data.frame(
+Time = time(fc$mean),
+Forecast = as.numeric(fc$mean),
+Variable = var
+)
+
+forecast_list[[var]] <- df
+
+}
+
+forecast_df <- bind_rows(forecast_list)
+
+ggplot(forecast_df,
+aes(Time,Forecast))+
+
+geom_line(color="blue",size=1)+
+
+facet_wrap(~Variable,
+scales="free_y")+
+
+theme_minimal()+
+
+labs(title="ARIMA Forecasts for All Variables",
+x="Time",
+y="Forecast")
+```
+
+
+
+
+
+
+
+
+
+
